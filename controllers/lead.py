@@ -1,0 +1,87 @@
+from odoo import http
+from odoo.http import request
+import json
+
+class LeadsAPI(http.Controller):
+
+    def _check_auth_token(self):
+        auth_header = request.httprequest.headers.get('Authorization')
+        if not auth_header:
+            return False
+        if not auth_header.startswith("Bearer "):
+            return False
+        token = auth_header.replace("Bearer ", "").strip()
+        stored_token = request.env[
+            'ir.config_parameter'
+        ].sudo().get_param('api.auth_token')
+        return token == stored_token
+
+    def _json_response(self, data, status=200):
+        return request.make_json_response(data, status=status)
+
+    @http.route(
+        '/api/create_lead',
+        type='http',
+        auth='public',
+        methods=['POST'],
+        csrf=False,
+    )
+    def create_lead(self):
+        if not self._check_auth_token():
+            return self._json_response(
+                {'status': 401, 'message': 'Unauthorized'}, status=401
+            )
+
+        try:
+            data = request.httprequest.get_json(force=True, silent=True)
+            if not data:
+                return self._json_response(
+                    {'status': 400, 'message': 'Invalid JSON body'}, status=400
+                )
+
+            if not data.get('name'):
+                return self._json_response(
+                    {'status': 400, 'message': 'Lead name is required'}, status=400
+                )
+
+            if not data.get('email_from'):
+                return self._json_response(
+                    {'status': 400, 'message': 'Email is required'}, status=400
+                )
+
+            if data.get('tags'):
+                tag_names = data['tags'] if isinstance(data['tags'], list) else [data['tags']]
+            else:
+                tag_names = ['yuvmedia']
+
+            tag_ids = []
+            for name in tag_names:
+                tag = request.env['crm.tag'].sudo().search([('name', '=', name)], limit=1)
+                if not tag:
+                    tag = request.env['crm.tag'].sudo().create({'name': name})
+                tag_ids.append(tag.id)
+
+            lead_vals = {
+                'type': 'lead',
+                'name': data.get('name'),
+                'contact_name': data.get('contact_name'),
+                'email_from': data.get('email_from'),
+                'phone': data.get('phone'),
+                'website': data.get('website'),
+                'description': data.get('description'),
+                'tag_ids': [(6, 0, tag_ids)],
+            }
+            lead = request.env['crm.lead'].sudo().create(lead_vals)
+
+            return self._json_response({
+                'status': 200,
+                'message': 'Lead created successfully',
+                'data': {'lead_id': lead.id}
+            })
+
+        except Exception as e:
+            return self._json_response({
+                'status': 500,
+                'message': 'Error creating lead',
+                'error': str(e)
+            }, status=500)
