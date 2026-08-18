@@ -70,6 +70,11 @@ class LeadsAPI(http.Controller):
                     tag = request.env['crm.tag'].sudo().create({'name': name})
                 tag_ids.append(tag.id)
 
+            source_name = data.get('source') or 'Search engine'
+            source = request.env['utm.source'].sudo().search([('name', '=', source_name)], limit=1)
+            if not source:
+                source = request.env['utm.source'].sudo().create({'name': source_name})
+
             lead_vals = {
                 'type': 'lead',
                 'name': data.get('name'),
@@ -79,6 +84,7 @@ class LeadsAPI(http.Controller):
                 'website': data.get('website'),
                 'description': data.get('description'),
                 'tag_ids': [(6, 0, tag_ids)],
+                'source_id': source.id,
             }
             lead = request.env['crm.lead'].sudo().create(lead_vals)
 
