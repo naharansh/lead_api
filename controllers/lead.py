@@ -16,17 +16,26 @@ class LeadsAPI(http.Controller):
         ].sudo().get_param('api.auth_token')
         return token == stored_token
 
+    def _cors_headers(self, response):
+        response.headers['Access-Control-Allow-Origin'] = '*'
+        response.headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS'
+        response.headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type'
+        return response
+
     def _json_response(self, data, status=200):
-        return request.make_json_response(data, status=status)
+        response = request.make_json_response(data, status=status)
+        return self._cors_headers(response)
 
     @http.route(
         '/api/create_lead',
         type='http',
         auth='public',
-        methods=['POST'],
+        methods=['POST', 'OPTIONS'],
         csrf=False,
     )
     def create_lead(self):
+        if request.httprequest.method == 'OPTIONS':
+            return self._cors_headers(request.make_json_response({'status': 200}, status=200))
         if not self._check_auth_token():
             return self._json_response(
                 {'status': 401, 'message': 'Unauthorized'}, status=401
