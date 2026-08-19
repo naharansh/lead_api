@@ -1,6 +1,9 @@
 from odoo import http
 from odoo.http import request
 import json
+import logging
+
+_logger = logging.getLogger(__name__)
 
 class LeadsAPI(http.Controller):
 
@@ -75,6 +78,19 @@ class LeadsAPI(http.Controller):
             if not source:
                 source = request.env['utm.source'].sudo().create({'name': source_name})
 
+            medium_name = data.get('medium') or 'Website'
+            medium = request.env['utm.medium'].sudo().search([('name', '=', medium_name)], limit=1)
+            if not medium:
+                medium = request.env['utm.medium'].sudo().create({'name': medium_name})
+
+            campaign_name = data.get('campaign') or 'Welcome Flow'
+            _logger.info("Campaign name from request: %s", campaign_name)
+            campaign = request.env['utm.campaign'].sudo().search([('name', '=', campaign_name)], limit=1)
+            if not campaign:
+                _logger.info("Creating new campaign: %s", campaign_name)
+                campaign = request.env['utm.campaign'].sudo().create({'name': campaign_name})
+            _logger.info("Campaign found/created: %s (id=%s)", campaign.name, campaign.id)
+
             lead_vals = {
                 'type': 'lead',
                 'name': data.get('name'),
@@ -85,13 +101,21 @@ class LeadsAPI(http.Controller):
                 'description': data.get('description'),
                 'tag_ids': [(6, 0, tag_ids)],
                 'source_id': source.id,
+                'medium_id': medium.id,
+                'campaign_id': campaign.id,
+                'referred': data.get('referred') or False,
             }
             lead = request.env['crm.lead'].sudo().create(lead_vals)
 
             return self._json_response({
                 'status': 200,
                 'message': 'Lead created successfully',
-                'data': {'lead_id': lead.id}
+                'data': {
+                    'lead_id': lead.id,
+                'campaign_id': campaign.id,
+                'referred': data.get('referred') or False,
+                    'campaign_name': campaign.name,
+                }
             })
 
         except Exception as e:
