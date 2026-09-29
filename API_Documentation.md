@@ -27,6 +27,12 @@ Authorization: Bearer <your_api_token>
 | `medium` | string | No | `"Website"` | UTM medium |
 | `campaign` | string | No | `"Welcome Flow"` | UTM campaign |
 | `referred` | string | No | `null` | Referred by person name |
+| `team_name` | string | No | `null` | Sales Team name (alias: `sales_team`). Left blank/null if it does not exist |
+| `team_id` | integer | No | `null` | Sales Team ID. Only used when `team_name` is not provided. Left blank/null if it does not exist |
+
+If neither `team_name` nor `team_id` is provided, or if the specified team is not found, the Sales Team remains unset (`null`/blank).
+
+`team_name` takes precedence over `team_id`.
 
 ## Example Request
 
@@ -42,7 +48,8 @@ Authorization: Bearer <your_api_token>
   "source": "Google Ads",
   "medium": "Website",
   "campaign": "Welcome Flow",
-  "referred": "Jane Smith"
+  "referred": "Jane Smith",
+  "team_name": "Yuvmedia Sales"
 }
 ```
 
@@ -67,10 +74,14 @@ Authorization: Bearer <your_api_token>
     "lead_id": 123,
     "campaign_id": 1,
     "referred": "Jane Smith",
-    "campaign_name": "Welcome Flow"
+    "campaign_name": "Welcome Flow",
+    "team_id": 5,
+    "team_name": "Yuvmedia Sales"
   }
 }
 ```
+
+`team_id` / `team_name` are only present when a Sales Team was supplied.
 
 ### 400 - Bad Request
 
@@ -117,6 +128,7 @@ curl -X POST http://localhost:8069/api/create_lead \
     "source": "Google Ads",
     "medium": "Website",
     "campaign": "Welcome Flow",
-    "referred": "Jane Smith"
+    "referred": "Jane Smith",
+    "team_name": "Yuvmedia Sales"
   }'
 ```

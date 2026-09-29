@@ -19,6 +19,52 @@ class LeadsAPI(http.Controller):
         ].sudo().get_param('api.auth_token')
         return token == stored_token
 
+    def _get_default_salesperson(self):
+        param_user = request.env[
+            'ir.config_parameter'
+        ].sudo().get_param('api.default_salesperson_id')
+        if param_user and str(param_user).isdigit():
+            user = request.env['res.users'].sudo().browse(int(param_user)).exists()
+            if user:
+                return user
+        group_user = request.env.ref('base.group_user', raise_if_not_found=False)
+        domain = [('active', '=', True), ('share', '=', False)]
+        if group_user:
+            users_model = request.env['res.users'].sudo()
+            group_field = (
+                'group_ids' if 'group_ids' in users_model._fields
+                else 'groups_id' if 'groups_id' in users_model._fields
+                else None
+            )
+            if group_field:
+                domain.append((group_field, 'in', group_user.ids))
+        return request.env['res.users'].sudo().search(domain, limit=1, order='id')
+
+    def _resolve_sales_team(self, data):
+        team_name = data.get('team_name') or data.get('sales_team')
+        team_id = data.get('team_id')
+
+        team_model = request.env['crm.team'].sudo()
+
+        if team_name:
+            team = team_model.search([('name', '=', str(team_name).strip())], limit=1)
+            if team:
+                return team
+            _logger.info("Sales team '%s' not found. Leaving team blank/null.", team_name)
+            return team_model.browse()
+
+        if team_id not in (None, ''):
+            try:
+                team = team_model.browse(int(team_id)).exists()
+                if team:
+                    return team
+                _logger.info("Sales team ID %s not found. Leaving team blank/null.", team_id)
+            except (ValueError, TypeError):
+                _logger.warning("Invalid team_id '%s'. Leaving team blank/null.", team_id)
+            return team_model.browse()
+
+        return team_model.browse()
+
     def _cors_headers(self, response):
         response.headers['Access-Control-Allow-Origin'] = '*'
         response.headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS'
@@ -91,6 +137,8 @@ class LeadsAPI(http.Controller):
                 campaign = request.env['utm.campaign'].sudo().create({'name': campaign_name})
             _logger.info("Campaign found/created: %s (id=%s)", campaign.name, campaign.id)
 
+            team = self._resolve_sales_team(data)
+
             lead_vals = {
                 'type': 'lead',
                 'name': data.get('name'),
@@ -105,20 +153,29 @@ class LeadsAPI(http.Controller):
                 'campaign_id': campaign.id,
                 'referred': data.get('referred') or False,
             }
+            lead_vals['team_id'] = team.id if team else False
             lead = request.env['crm.lead'].sudo().create(lead_vals)
+
+            response_data = {
+                'lead_id': lead.id,
+                'campaign_id': campaign.id,
+                'referred': data.get('referred') or False,
+                'campaign_name': campaign.name,
+                'team_id': team.id if team else None,
+                'team_name': team.name if team else None,
+            }
 
             return self._json_response({
                 'status': 200,
                 'message': 'Lead created successfully',
-                'data': {
-                    'lead_id': lead.id,
-                'campaign_id': campaign.id,
-                'referred': data.get('referred') or False,
-                    'campaign_name': campaign.name,
-                }
+                'data': response_data
             })
 
+        except ValueError as e:
+            return self._json_response({'status': 400, 'message': str(e)}, status=400)
+
         except Exception as e:
+            _logger.exception("Error creating lead")
             return self._json_response({
                 'status': 500,
                 'message': 'Error creating lead',
