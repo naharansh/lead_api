@@ -1,9 +1,14 @@
+from html import escape
 from odoo import http
 from odoo.http import request
 import json
 import logging
 
 _logger = logging.getLogger(__name__)
+
+URL_PARAMETER_MAX_LENGTH = 500
+URL_PARAMETER_MAX_COUNT = 50
+
 
 class LeadsAPI(http.Controller):
 
@@ -39,6 +44,42 @@ class LeadsAPI(http.Controller):
             if group_field:
                 domain.append((group_field, 'in', group_user.ids))
         return request.env['res.users'].sudo().search(domain, limit=1, order='id')
+
+    def _get_url_parameters(self):
+        params = []
+        positions = {}
+        for key, value in request.httprequest.args.items(multi=True):
+            key = (key or '').strip()
+            value = (value or '').strip()
+            if not key or not value:
+                continue
+            value = value[:URL_PARAMETER_MAX_LENGTH]
+            if key in positions:
+                index = positions[key]
+                params[index] = (key, '%s, %s' % (params[index][1], value))
+            elif len(params) < URL_PARAMETER_MAX_COUNT:
+                positions[key] = len(params)
+                params.append((key, value))
+        return params
+
+    def _build_description(self, base_description, url_params):
+        description = base_description or ''
+        if not isinstance(description, str):
+            description = str(description)
+        description = description.strip()
+
+        if not url_params:
+            return description or False
+
+        lines = ['<b>URL Parameters</b>']
+        lines.extend(
+            '%s: %s' % (key, escape(value)) for key, value in url_params
+        )
+        params_block = '<br/>\n'.join(lines)
+
+        if description:
+            return '%s<br/><br/>%s' % (description, params_block)
+        return params_block
 
     def _resolve_sales_team(self, data):
         team_name = data.get('team_name') or data.get('sales_team')
@@ -112,6 +153,8 @@ class LeadsAPI(http.Controller):
             else:
                 tag_names = ['yuvmedia']
 
+            url_params = self._get_url_parameters()
+
             tag_ids = []
             for name in tag_names:
                 tag = request.env['crm.tag'].sudo().search([('name', '=', name)], limit=1)
@@ -146,7 +189,7 @@ class LeadsAPI(http.Controller):
                 'email_from': data.get('email_from'),
                 'phone': data.get('phone'),
                 'website': data.get('website'),
-                'description': data.get('description'),
+                'description': self._build_description(data.get('description'), url_params),
                 'tag_ids': [(6, 0, tag_ids)],
                 'source_id': source.id,
                 'medium_id': medium.id,
