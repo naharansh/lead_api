@@ -1,6 +1,7 @@
 from html import escape
 from odoo import http
 from odoo.http import request
+import html
 import json
 import logging
 
@@ -182,6 +183,51 @@ class LeadsAPI(http.Controller):
 
             team = self._resolve_sales_team(data)
 
+            # Ignore known marketing URL parameters (they are not used in lead creation)
+            # No need to modify request.httprequest.args as it is immutable.
+
+            # Build description: include only user-provided description
+            user_description = data.get('description')
+            if user_description:
+                formatted_user_desc = html.escape(str(user_description)).replace('\n', '<br/>')
+                lead_description = f'<p>{formatted_user_desc}</p>'
+            else:
+                lead_description = False
+            url_val = data.get('url') or data.get('URL') or False
+
+            # Extract gclid, gbraid and wbraid from URL parameters (or JSON fallback)
+            gclid_val = (
+                request.httprequest.args.get('x_gclid') or
+                request.httprequest.args.get('gclid') or
+                data.get('x_gclid') or
+                data.get('gclid') or
+                False
+            )
+            if gclid_val and isinstance(gclid_val, str):
+                gclid_val = gclid_val.strip()
+
+            gbraid_val = (
+                request.httprequest.args.get('x_gbraid') or
+                request.httprequest.args.get('gbraid') or
+                data.get('x_gbraid') or
+                data.get('gbraid') or
+                False
+            )
+            if gbraid_val and isinstance(gbraid_val, str):
+                gbraid_val = gbraid_val.strip()
+
+            wbraid_val = (
+                request.httprequest.args.get('x_wbraid') or
+                request.httprequest.args.get('wbraid') or
+                data.get('x_wbraid') or
+                data.get('wbraid') or
+                False
+            )
+            if wbraid_val and isinstance(wbraid_val, str):
+                wbraid_val = wbraid_val.strip()
+
+            crm_fields = request.env['crm.lead']._fields
+
             lead_vals = {
                 'type': 'lead',
                 'name': data.get('name'),
@@ -189,13 +235,34 @@ class LeadsAPI(http.Controller):
                 'email_from': data.get('email_from'),
                 'phone': data.get('phone'),
                 'website': data.get('website'),
-                'description': self._build_description(data.get('description'), url_params),
+                'description': lead_description,
                 'tag_ids': [(6, 0, tag_ids)],
                 'source_id': source.id,
                 'medium_id': medium.id,
                 'campaign_id': campaign.id,
                 'referred': data.get('referred') or False,
             }
+            if 'url' in crm_fields:
+                lead_vals['url'] = url_val
+
+            if gclid_val:
+                if 'x_gclid' in crm_fields:
+                    lead_vals['x_gclid'] = gclid_val
+                elif 'gclid' in crm_fields:
+                    lead_vals['gclid'] = gclid_val
+
+            if gbraid_val:
+                if 'x_gbraid' in crm_fields:
+                    lead_vals['x_gbraid'] = gbraid_val
+                elif 'gbraid' in crm_fields:
+                    lead_vals['gbraid'] = gbraid_val
+
+            if wbraid_val:
+                if 'x_wbraid' in crm_fields:
+                    lead_vals['x_wbraid'] = wbraid_val
+                elif 'wbraid' in crm_fields:
+                    lead_vals['wbraid'] = wbraid_val
+
             lead_vals['team_id'] = team.id if team else False
             lead = request.env['crm.lead'].sudo().create(lead_vals)
 
@@ -206,6 +273,10 @@ class LeadsAPI(http.Controller):
                 'campaign_name': campaign.name,
                 'team_id': team.id if team else None,
                 'team_name': team.name if team else None,
+                'url': lead.url if 'url' in crm_fields and lead.url else None,
+                'x_gclid': (getattr(lead, 'x_gclid', None) if 'x_gclid' in crm_fields else getattr(lead, 'gclid', None)),
+                'x_gbraid': (getattr(lead, 'x_gbraid', None) if 'x_gbraid' in crm_fields else getattr(lead, 'gbraid', None)),
+                'x_wbraid': (getattr(lead, 'x_wbraid', None) if 'x_wbraid' in crm_fields else getattr(lead, 'wbraid', None)),
             }
 
             return self._json_response({
