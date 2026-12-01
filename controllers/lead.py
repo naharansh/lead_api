@@ -5,6 +5,8 @@ import html
 import json
 import logging
 
+from ..models.models import TRACKING_PARAM_FIELDS, extract_tracking_params_from_url
+
 _logger = logging.getLogger(__name__)
 
 URL_PARAMETER_MAX_LENGTH = 500
@@ -194,37 +196,19 @@ class LeadsAPI(http.Controller):
             else:
                 lead_description = False
             url_val = data.get('url') or data.get('URL') or False
+            url_tracking_params = extract_tracking_params_from_url(url_val)
 
-            # Extract gclid, gbraid and wbraid from URL parameters (or JSON fallback)
-            gclid_val = (
-                request.httprequest.args.get('x_gclid') or
-                request.httprequest.args.get('gclid') or
-                data.get('x_gclid') or
-                data.get('gclid') or
-                False
-            )
-            if gclid_val and isinstance(gclid_val, str):
-                gclid_val = gclid_val.strip()
-
-            gbraid_val = (
-                request.httprequest.args.get('x_gbraid') or
-                request.httprequest.args.get('gbraid') or
-                data.get('x_gbraid') or
-                data.get('gbraid') or
-                False
-            )
-            if gbraid_val and isinstance(gbraid_val, str):
-                gbraid_val = gbraid_val.strip()
-
-            wbraid_val = (
-                request.httprequest.args.get('x_wbraid') or
-                request.httprequest.args.get('wbraid') or
-                data.get('x_wbraid') or
-                data.get('wbraid') or
-                False
-            )
-            if wbraid_val and isinstance(wbraid_val, str):
-                wbraid_val = wbraid_val.strip()
+            # Extract click/tracking IDs from request query string, JSON body, or `url` parameter
+            def _get_tracking(param_key):
+                val = (
+                    request.httprequest.args.get('x_' + param_key) or
+                    request.httprequest.args.get(param_key) or
+                    data.get('x_' + param_key) or
+                    data.get(param_key) or
+                    url_tracking_params.get(param_key) or
+                    False
+                )
+                return val.strip() if val and isinstance(val, str) else val or False
 
             crm_fields = request.env['crm.lead']._fields
 
@@ -245,26 +229,23 @@ class LeadsAPI(http.Controller):
             if 'url' in crm_fields:
                 lead_vals['url'] = url_val
 
-            if gclid_val:
-                if 'x_gclid' in crm_fields:
-                    lead_vals['x_gclid'] = gclid_val
-                elif 'gclid' in crm_fields:
-                    lead_vals['gclid'] = gclid_val
-
-            if gbraid_val:
-                if 'x_gbraid' in crm_fields:
-                    lead_vals['x_gbraid'] = gbraid_val
-                elif 'gbraid' in crm_fields:
-                    lead_vals['gbraid'] = gbraid_val
-
-            if wbraid_val:
-                if 'x_wbraid' in crm_fields:
-                    lead_vals['x_wbraid'] = wbraid_val
-                elif 'wbraid' in crm_fields:
-                    lead_vals['wbraid'] = wbraid_val
+            for param_key, field_candidates in TRACKING_PARAM_FIELDS:
+                val = _get_tracking(param_key)
+                if not val:
+                    continue
+                for field_name in field_candidates:
+                    if field_name in crm_fields:
+                        lead_vals[field_name] = val
+                        break
 
             lead_vals['team_id'] = team.id if team else False
             lead = request.env['crm.lead'].sudo().create(lead_vals)
+
+            def _read_tracking_response(field_candidates):
+                for field_name in field_candidates:
+                    if field_name in crm_fields:
+                        return getattr(lead, field_name, None) or None
+                return None
 
             response_data = {
                 'lead_id': lead.id,
@@ -274,9 +255,11 @@ class LeadsAPI(http.Controller):
                 'team_id': team.id if team else None,
                 'team_name': team.name if team else None,
                 'url': lead.url if 'url' in crm_fields and lead.url else None,
-                'x_gclid': (getattr(lead, 'x_gclid', None) if 'x_gclid' in crm_fields else getattr(lead, 'gclid', None)),
-                'x_gbraid': (getattr(lead, 'x_gbraid', None) if 'x_gbraid' in crm_fields else getattr(lead, 'gbraid', None)),
-                'x_wbraid': (getattr(lead, 'x_wbraid', None) if 'x_wbraid' in crm_fields else getattr(lead, 'wbraid', None)),
+                'x_gclid': _read_tracking_response(('x_gclid', 'gclid')),
+                'x_gbraid': _read_tracking_response(('x_gbraid', 'gbraid')),
+                'x_wbraid': _read_tracking_response(('x_wbraid', 'wbraid')),
+                'x_fbc': _read_tracking_response(('x_fbc', 'fbc')),
+                'x_fbp': _read_tracking_response(('x_fbp', 'fbp')),
             }
 
             return self._json_response({
