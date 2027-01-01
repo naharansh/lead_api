@@ -12,7 +12,7 @@ Long description of module's purpose
     'website': "https://www.yourcompany.com",
 
     'category': 'Uncategorized',
-    'version': '0.1',
+    'version': '0.4',
 
     # any module necessary for this one to work correctly
     'depends': ['base', 'hr_attendance', 'crm', 'sales_team', 'hr_recruitment', 'website', 'website_hr_recruitment'],

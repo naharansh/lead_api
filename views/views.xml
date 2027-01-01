@@ -8,6 +8,52 @@
             <xpath expr="//field[@name='date_closed']" position="after">
                 <field name="url" widget="url" invisible="not url"/>
             </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Tracking" name="lead_api_tracking"
+                      invisible="not (x_tracking_platform or x_meta_event_name or x_meta_event_id or x_meta_action_source or x_event_time or x_fbclid or x_event_source_url or x_page_url or x_page_title or x_referrer or x_gad_source or x_gad_campaignid or x_msclkid or x_ttclid or x_utm_source or x_utm_medium or x_utm_campaign or x_utm_content or x_utm_term or x_landing_page or x_landing_time or x_last_page or x_current_page or x_client_ip or x_client_user_agent or x_lead_language or x_browser_timezone)">
+                    <group>
+                        <group string="Event" invisible="not (x_tracking_platform or x_meta_event_name or x_meta_event_id or x_meta_action_source or x_event_time)">
+                            <field name="x_tracking_platform" invisible="not x_tracking_platform"/>
+                            <field name="x_meta_event_name" invisible="not x_meta_event_name"/>
+                            <field name="x_meta_event_id" invisible="not x_meta_event_id"/>
+                            <field name="x_meta_action_source" invisible="not x_meta_action_source"/>
+                            <field name="x_event_time" invisible="not x_event_time"/>
+                        </group>
+                        <group string="Meta" invisible="not (x_fbclid or x_event_source_url or x_page_url or x_page_title or x_referrer)">
+                            <field name="x_fbclid" invisible="not x_fbclid"/>
+                            <field name="x_event_source_url" widget="url" invisible="not x_event_source_url"/>
+                            <field name="x_page_url" widget="url" invisible="not x_page_url"/>
+                            <field name="x_page_title" invisible="not x_page_title"/>
+                            <field name="x_referrer" widget="url" invisible="not x_referrer"/>
+                        </group>
+                        <group string="Google / Other Ads" invisible="not (x_gad_source or x_gad_campaignid or x_msclkid or x_ttclid)">
+                            <field name="x_gad_source" invisible="not x_gad_source"/>
+                            <field name="x_gad_campaignid" invisible="not x_gad_campaignid"/>
+                            <field name="x_msclkid" invisible="not x_msclkid"/>
+                            <field name="x_ttclid" invisible="not x_ttclid"/>
+                        </group>
+                        <group string="UTM (Raw)" invisible="not (x_utm_source or x_utm_medium or x_utm_campaign or x_utm_content or x_utm_term)">
+                            <field name="x_utm_source" invisible="not x_utm_source"/>
+                            <field name="x_utm_medium" invisible="not x_utm_medium"/>
+                            <field name="x_utm_campaign" invisible="not x_utm_campaign"/>
+                            <field name="x_utm_content" invisible="not x_utm_content"/>
+                            <field name="x_utm_term" invisible="not x_utm_term"/>
+                        </group>
+                        <group string="Landing" invisible="not (x_landing_page or x_landing_time or x_last_page or x_current_page)">
+                            <field name="x_landing_page" widget="url" invisible="not x_landing_page"/>
+                            <field name="x_landing_time" invisible="not x_landing_time"/>
+                            <field name="x_last_page" widget="url" invisible="not x_last_page"/>
+                            <field name="x_current_page" widget="url" invisible="not x_current_page"/>
+                        </group>
+                        <group string="Browser" invisible="not (x_client_ip or x_client_user_agent or x_lead_language or x_browser_timezone)">
+                            <field name="x_client_ip" invisible="not x_client_ip"/>
+                            <field name="x_client_user_agent" invisible="not x_client_user_agent"/>
+                            <field name="x_lead_language" invisible="not x_lead_language"/>
+                            <field name="x_browser_timezone" invisible="not x_browser_timezone"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
         </field>
     </record>
 </odoo>

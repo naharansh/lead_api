@@ -9,6 +9,7 @@ TRACKING_PARAM_FIELDS = (
     ('wbraid', ('x_wbraid', 'wbraid')),
     ('fbc', ('x_fbc', 'fbc')),
     ('fbp', ('x_fbp', 'fbp')),
+    ('fbclid', ('x_fbclid', 'fbclid')),
 )
 
 
@@ -48,6 +49,33 @@ class CrmLead(models.Model):
     # google_audience module. Do NOT redefine them here to avoid conflicts.
 
     url = fields.Char(string='URL')
+    x_tracking_platform = fields.Char(string='Tracking Platform')
+    x_fbclid = fields.Char(string='FBCLID')
+    x_meta_event_id = fields.Char(string='Meta Event ID')
+    x_meta_event_name = fields.Char(string='Meta Event Name')
+    x_meta_action_source = fields.Char(string='Meta Action Source')
+    x_event_time = fields.Integer(string='Event Time (Unix)')
+    x_gad_source = fields.Char(string='GAD Source')
+    x_gad_campaignid = fields.Char(string='GAD Campaign ID')
+    x_msclkid = fields.Char(string='MSCLKID')
+    x_ttclid = fields.Char(string='TTCLID')
+    x_event_source_url = fields.Char(string='Event Source URL')
+    x_page_url = fields.Char(string='Page URL')
+    x_page_title = fields.Char(string='Page Title')
+    x_landing_page = fields.Char(string='Landing Page')
+    x_landing_time = fields.Char(string='Landing Time')
+    x_last_page = fields.Char(string='Last Page')
+    x_current_page = fields.Char(string='Current Page')
+    x_referrer = fields.Char(string='Referrer')
+    x_client_ip = fields.Char(string='Client IP')
+    x_client_user_agent = fields.Text(string='Client User Agent')
+    x_lead_language = fields.Char(string='Lead Language')
+    x_browser_timezone = fields.Char(string='Browser Timezone')
+    x_utm_source = fields.Char(string='UTM Source (Raw)')
+    x_utm_medium = fields.Char(string='UTM Medium (Raw)')
+    x_utm_campaign = fields.Char(string='UTM Campaign (Raw)')
+    x_utm_content = fields.Char(string='UTM Content (Raw)')
+    x_utm_term = fields.Char(string='UTM Term (Raw)')
 
     def _resolve_tracking_field(self, candidates):
         for field_name in candidates:
